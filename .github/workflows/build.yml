@@ -1,0 +1,74 @@
+name: Build SideStore (sign-in fix)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - name: Check out official SideStore source
+        uses: actions/checkout@v4
+        with:
+          repository: SideStore/SideStore
+          ref: develop
+          submodules: recursive
+          path: sidestore
+
+      - name: Apply SideSign PR 15 (GrandSlam app identity headers)
+        working-directory: sidestore/Dependencies/SideSign
+        run: |
+          git fetch origin pull/15/head
+          git checkout FETCH_HEAD
+          git log -1 --oneline
+          grep -rn "X-Apple-Client-App-Name" Sources/DeveloperPortal/Authentication.swift
+
+      - name: Install build tools
+        run: brew install ldid xcbeautify
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "27.2"
+
+      - name: Build SideStore IPA
+        working-directory: sidestore
+        run: |
+          xcodebuild -version
+          make build fakesign ipa
+          ls -lh SideStore.ipa
+          cp SideStore.ipa ../SideStore-signin-fix.ipa
+          cd ..
+          shasum -a 256 SideStore-signin-fix.ipa | tee SideStore-signin-fix.ipa.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-signin-fix
+          path: |
+            SideStore-signin-fix.ipa
+            SideStore-signin-fix.ipa.sha256
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: fix-${{ github.run_number }}
+          name: SideStore sign-in fix build ${{ github.run_number }}
+          body: |
+            Unsigned build of official SideStore (develop) with SideSign PR #15
+            applied: GrandSlam app identity headers fixing sign-in error -20970
+            after Apple's 2026-12-25 change.
+
+            Sources:
+            - https://github.com/SideStore/SideStore
+            - https://github.com/SideStore/SideSign/pull/15
+
+            Built on GitHub Actions for Mr Mohsen. Sign it yourself before installing.
+          files: |
+            SideStore-signin-fix.ipa
+            SideStore-signin-fix.ipa.sha256
