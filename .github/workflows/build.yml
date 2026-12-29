@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: SideStore/SideStore
-          ref: develop
+          ref: 6c257acf15ef95a47759aaf4ff73819d5305d03a
           submodules: recursive
           path: sidestore
 
